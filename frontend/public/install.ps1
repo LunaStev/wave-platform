@@ -152,7 +152,16 @@ function Test-Installation($Directory, $Target, [bool]$InstallVex, $Work) {
     if ("$actual".Trim() -ne $Target) { throw "Compiler host target differs from $Target." }
     $stdPath = Invoke-InstalledTool $wavec @('print', 'std-path')
     $expectedStd = Resolve-InstallerPath (Join-Path $Directory 'std')
-    if (-not (Resolve-InstallerPath ("$stdPath".Trim())).Equals($expectedStd, [StringComparison]::OrdinalIgnoreCase)) {
+    # Rust canonicalizes Windows paths using the extended drive or UNC spelling.
+    $reportedStd = "$stdPath".Trim()
+    if ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) {
+        if ($reportedStd -match '^\\\\\?\\[A-Za-z]:\\') {
+            $reportedStd = $reportedStd.Substring(4)
+        } elseif ($reportedStd.StartsWith('\\?\UNC\', [StringComparison]::OrdinalIgnoreCase)) {
+            $reportedStd = '\\' + $reportedStd.Substring(8)
+        }
+    }
+    if (-not (Resolve-InstallerPath $reportedStd).Equals($expectedStd, [StringComparison]::OrdinalIgnoreCase)) {
         throw 'Compiler default std path differs from the installed standard library.'
     }
     $source = Join-Path $Work 'install-smoke.wave'

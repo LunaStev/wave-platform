@@ -78,8 +78,13 @@ try {
             return ('{"triple":"' + $script:Target + '"}')
         }
         if ($Arguments[0] -eq 'print' -and $Arguments[1] -eq 'std-path') {
-            if ($script:Failure -eq 'std-path') { return (Join-Path $temp 'wrong std') }
-            return (Join-Path (Split-Path -Parent $Executable) 'std')
+            $reported = Join-Path (Split-Path -Parent $Executable) 'std'
+            if ($script:Failure -eq 'std-path') { $reported = Join-Path $temp 'wrong std' }
+            if ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) {
+                if ($reported.StartsWith('\\')) { return '\\?\UNC\' + $reported.Substring(2) }
+                return '\\?\' + $reported
+            }
+            return $reported
         }
         Assert ($Arguments[0] -eq 'run' -and $Arguments.Count -eq 2) 'smoke must use default std without an override'
         Assert ((Get-Content -LiteralPath (Join-Path (Split-Path -Parent $Executable) 'std/manifest.json')) -eq '{"fixture":"packaged std"}') 'bundled std absent'
